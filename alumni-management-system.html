@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alumni Connect – Alumni Management System</title>
+<style>
+:root{--ink:#17263c;--bg:#f4f6f9;--card:#fff;--line:#d8dee8;--mut:#566277;--acc:#0e6e68;--acc2:#b8861f;--bad:#b3261e;--ok:#1b7a3d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#e6ebf2;--bg:#0f1722;--card:#17212f;--line:#2a3649;--mut:#9aa7ba;--acc:#4fc3b9;--acc2:#e0b455;--bad:#ff8a80;--ok:#6fd38f;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,.brand{font-family:Georgia,"Times New Roman",serif;font-weight:700;margin:0 0 .6rem}
+h2{font-size:1.35rem}h3{font-size:1.05rem}
+header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:var(--ink);color:var(--bg)}
+header .brand{font-size:1.2rem;margin:0;flex:1}header .who{font-size:.8rem;opacity:.85}
+nav{display:flex;gap:.25rem;overflow-x:auto;padding:.4rem 1rem;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap;background:none;border:0;padding:.5rem .8rem;color:var(--mut);font:inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:var(--acc);border-color:var(--acc);font-weight:600}
+main{max-width:1000px;margin:0 auto;padding:1rem}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1rem;margin-bottom:1rem}
+.stats{display:flex;flex-wrap:wrap;gap:1.5rem;padding:.2rem 0 1rem}
+.stats div{min-width:110px}.stats b{display:block;font:700 1.7rem Georgia,serif;color:var(--acc)}.stats span{color:var(--mut);font-size:.85rem}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600}
+form.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.7rem}
+label{display:flex;flex-direction:column;font-size:.82rem;color:var(--mut);gap:.2rem}
+label.c{flex-direction:row;align-items:center;gap:.5rem;color:var(--ink)}
+input,select,textarea{font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+input[type=checkbox]{width:auto}
+button.p,button.ghost,button.s{font:inherit;border-radius:6px;padding:.5rem .9rem;cursor:pointer;border:1px solid var(--acc)}
+button.p{background:var(--acc);color:#fff}button.ghost{background:none;color:inherit;border-color:currentColor}
+button.s{background:none;color:var(--acc);padding:.25rem .6rem;font-size:.85rem}button.d{border-color:var(--bad);color:var(--bad)}
+.full{grid-column:1/-1}.mut{color:var(--mut)}.tag{font-size:.75rem;padding:.1rem .5rem;border-radius:99px;border:1px solid var(--line)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc2)}
+.auth{max-width:460px;margin:2rem auto;padding:0 1rem}.auth h1{font-size:2rem}
+#t{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:20}#t.on{opacity:1}
+#m{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:1rem;z-index:15}#m.on{display:flex}
+#m .box{max-width:420px;width:100%;margin:0}
+@media print{body>*:not(#m){display:none!important}#m{position:static;background:none;display:block}button{display:none}}
+</style></head><body>
+<div id="app"></div><div id="m" onclick="if(event.target==this)this.className=''"><div class="box" id="mb"></div></div><div id="t"></div>
+<script>
+const K='ams_v1',F=['name','enr','batch','dept','email','phone','company','desig','city','bio'];
+let db,S={u:null,v:'dash',q:{},reg:0,open:''};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date().toISOString().slice(0,10),pct=(a,b)=>b?Math.round(a/b*100):0,fmt=n=>'Rs. '+Number(n).toLocaleString('en-IN');
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}};
+const log=m=>{db.audit.unshift({t:new Date().toLocaleString(),u:S.u?S.u.u:'-',m});db.audit.length=Math.min(db.audit.length,100)};
+const toast=m=>{const t=$('#t');t.textContent=m;t.className='on';setTimeout(()=>t.className='',2800)};
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const me=()=>db.alumni.find(a=>a.uid===S.u.id),al=i=>db.alumni.find(a=>a.id===i)||{name:'?'};
+const comp=a=>pct(F.filter(k=>a[k]).length,10);
+const F_=(e,fn)=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)),e.target);return false};
+const tbl=(h,r)=>r.length?`<div class=sc><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class=mut>Nothing here yet.</p>';
+const opts=(a,sel)=>a.map(x=>`<option ${x==sel?'selected':''}>${esc(x)}</option>`).join('');
+const L={dash:'Dashboard',profile:'My profile',directory:'Directory',events:'Events',jobs:'Jobs & mentoring',donations:'Donations',verify:'Verify alumni',announce:'Announcements',reports:'Reports',audit:'Audit log'};
+const R={admin:['dash','verify','directory','events','donations','announce','reports','audit'],coord:['dash','directory','events','announce','reports'],alumni:['dash','profile','directory','events','jobs','donations'],student:['dash','directory','jobs','events']};
+const DEPTS=['CSE','ECE','ME','MBA','Civil'];
+
+async function seed(){
+ const h=await sha('alumni123');
+ const U=(u,p,role,name)=>({id:'u_'+u,u,h:p,role,name});
+ const A=(n,u,enr,b,d,c,ds,city)=>({id:'a_'+u,uid:'u_'+u,name:n,enr,batch:b,dept:d,email:u+'@mail.com',phone:'98765'+(10000+Math.floor(Math.random()*89999)),company:c,desig:ds,city,bio:'',verified:'approved',hideEmail:0,hidePhone:0,mentor:u=='priya'||u=='arjun'?1:0,logins:3});
+ const al=[A('Priya Nair','priya','CS2016001',2016,'CSE','Infosys','Tech Lead','Bengaluru'),A('Arjun Mehta','arjun','EC2018014',2018,'ECE','Bosch','Design Engineer','Pune'),A('Meera Iyer','meera','MB2020007',2020,'MBA','HDFC Bank','Manager','Mumbai'),A('Karan Shah','karan','ME2022031',2022,'ME','Tata Motors','Trainee','Jamshedpur')];
+ al[0].bio='Mentor for software careers.';al[2].hidePhone=1;
+ db={users:[U('admin',await sha('admin123'),'admin','Administrator'),U('coord',await sha('coord123'),'coord','Alumni Coordinator'),U('student',await sha('stud123'),'student','Riya Sen'),...al.map(a=>U(a.uid.slice(2),h,'alumni',a.name))],
+ alumni:al,records:['CS2016001','EC2018014','MB2020007','ME2022031','CS2019100','EC2021055'],
+ events:[{id:'e1',title:'Annual Alumni Meet',desc:'Reunion dinner and campus tour.',date:'2026-12-20',venue:'Main Auditorium'},{id:'e2',title:'Career Talk Series',desc:'Alumni share industry insights.',date:'2026-10-05',venue:'Seminar Hall'}],
+ regs:[{id:'r1',eid:'e1',aid:'a_priya',att:0},{id:'r2',eid:'e2',aid:'a_priya',att:1},{id:'r3',eid:'e2',aid:'a_arjun',att:1},{id:'r4',eid:'e2',aid:'a_meera',att:0}],
+ jobs:[{id:'j1',aid:'a_priya',title:'Software Engineer Intern',company:'Infosys',loc:'Bengaluru',last:'2026-12-31'}],ments:[],
+ funds:[{id:'f1',name:'Scholarship Fund',target:500000},{id:'f2',name:'Library Fund',target:200000}],
+ dons:[{id:'d1',aid:'a_priya',fund:'f1',amt:150000,date:'2026-09-01',rcpt:'RCP-1001'},{id:'d2',aid:'a_arjun',fund:'f1',amt:120000,date:'2026-09-10',rcpt:'RCP-1002'},{id:'d3',aid:'a_meera',fund:'f1',amt:80000,date:'2026-10-02',rcpt:'RCP-1003'}],
+ ann:[{id:'n1',title:'Welcome to Alumni Connect',msg:'Update your profile and set your privacy options.',batch:'',date:'2026-11-01'}],audit:[]};
+ save();
+}
+
+const A={
+ async login(d){const h=await sha(d.p),u=db.users.find(x=>x.u==d.u.trim()&&x.h==h);
+  if(!u)return toast('Invalid username or password');
+  if(u.role=='alumni'){const a=db.alumni.find(x=>x.uid==u.id);if(a.verified!='approved')return toast(a.verified=='pending'?'Your registration is awaiting administrator verification':'Your registration was rejected');a.logins++}
+  S.u=u;S.v='dash';log('Login');save();idle();render()},
+ async reg(d){
+  if(db.users.some(u=>u.u==d.u))return toast('Username is already taken');
+  if(!/^\S+@\S+\.\S+$/.test(d.email))return toast('Enter a valid email address');
+  if(db.alumni.some(x=>x.email==d.email))return toast('Email is already registered');
+  if(d.role=='alumni'){if(!d.enr||!d.batch||!d.dept)return toast('Enrollment number, batch and department are required');
+   if(!/^\d{10,13}$/.test(d.phone))return toast('Phone must contain 10–13 digits only');
+   if(db.alumni.some(x=>x.enr==d.enr))return toast('Enrollment number is already registered')}
+  const uid=id();db.users.push({id:uid,u:d.u,h:await sha(d.p),role:d.role,name:d.name});
+  if(d.role=='alumni')db.alumni.push({id:id(),uid,name:d.name,enr:d.enr,batch:+d.batch,dept:d.dept,email:d.email,phone:d.phone,company:d.company,desig:d.desig,city:d.city,bio:'',verified:'pending',hideEmail:0,hidePhone:0,mentor:0,logins:0});
+  log('Registered '+d.u);save();S.reg=0;render();toast(d.role=='alumni'?'Submitted. You can log in after the administrator approves you.':'Account created. You can log in now.')},
+ out(){log('Logout');S.u=null;render()},
+ prof(d){const a=me();
+  if(!/^\S+@\S+\.\S+$/.test(d.email)||db.alumni.some(x=>x.email==d.email&&x.id!=a.id))return toast('Email must be valid and unique');
+  if(!/^\d{10,13}$/.test(d.phone))return toast('Phone must contain 10–13 digits only');
+  Object.assign(a,{name:d.name,email:d.email,phone:d.phone,company:d.company,desig:d.desig,city:d.city,bio:d.bio,hideEmail:!!d.hideEmail,hidePhone:!!d.hidePhone,mentor:!!d.mentor});
+  log('Profile updated: '+a.name);save();render();toast('Profile saved')},
+ appr(i,st){const a=al(i);a.verified=st;log(st+' '+a.name);save();render();toast(st=='approved'?'Approved. Email sent to '+a.email+' (simulated)':'Rejected')},
+ evAdd(d){db.events.push({id:id(),...d});log('Event created: '+d.title);save();render();toast('Event created')},
+ evReg(e){const a=me();if(db.regs.some(r=>r.eid==e&&r.aid==a.id))return;db.regs.push({id:id(),eid:e,aid:a.id,att:0});log('Event registration');save();render();toast('Registered. Confirmation email sent (simulated).')},
+ att(r){const x=db.regs.find(y=>y.id==r);x.att=x.att?0:1;S.open=x.eid;log('Attendance marked');save();render()},
+ jobAdd(d){db.jobs.unshift({id:id(),aid:me().id,...d});log('Job posted: '+d.title);save();render();toast('Job posted')},
+ mreq(d){db.ments.unshift({id:id(),sid:S.u.id,aid:d.aid,topic:d.topic,status:'pending',date:today()});save();render();toast('Request sent')},
+ mset(i,s){db.ments.find(x=>x.id==i).status=s;log('Mentorship '+s);save();render();toast('Request '+s+'. Student notified (simulated).')},
+ fund(d){db.funds.push({id:id(),name:d.name,target:+d.target});save();render()},
+ don(d){const amt=+d.amt;if(!(amt>0))return toast('Donation amount must be a positive number');
+  const aid=S.u.role=='alumni'?me().id:d.aid,r={id:id(),aid,fund:d.fund,amt,date:today(),rcpt:'RCP-'+(1001+db.dons.length)};
+  db.dons.push(r);log('Donation '+r.rcpt);save();render();toast('Donation recorded');A.rcpt(r.id)},
+ rcpt(i){const d=db.dons.find(x=>x.id==i),f=db.funds.find(x=>x.id==d.fund);
+  $('#mb').innerHTML=`<h3>Donation receipt</h3><p>Receipt no: <b>${d.rcpt}</b><br>Date: ${d.date}<br>Donor: ${esc(al(d.aid).name)}<br>Fund: ${esc(f.name)}<br>Amount: <b>${fmt(d.amt)}</b></p><p class=mut>Thank you for giving back.</p><button class=p onclick="window.print()">Print receipt</button> <button class=ghost onclick="$('#m').className=''">Close</button>`;$('#m').className='on'},
+ ann(d){db.ann.unshift({id:id(),title:d.title,msg:d.msg,batch:d.batch,date:today()});
+  const n=db.alumni.filter(a=>a.verified=='approved'&&(!d.batch||a.batch==d.batch)).length;log('Announcement: '+d.title);save();render();toast('Sent to '+n+' alumni (email simulated)')},
+ reset(){if(confirm('Reset all data to the demo data?')){localStorage.removeItem(K);location.reload()}}
+};
+let tm;const idle=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(S.u){A.out();toast('Session expired after inactivity')}},15*60*1000)};
+['click','keydown'].forEach(e=>document.addEventListener(e,()=>S.u&&idle()));
+const go=v=>{S.v=v;render()};
+
+const dl=()=>{const q=S.q,t=(q.q||'').toLowerCase(),me_=S.u.role=='alumni'?me():null;
+ const r=db.alumni.filter(a=>a.verified=='approved'&&(!t||[a.name,a.company,a.city].some(x=>(x||'').toLowerCase().includes(t)))&&(!q.b||a.batch==q.b)&&(!q.d||a.dept==q.d));
+ return tbl(['Name','Batch','Department','Company','City','Contact'],r.map(a=>{const own=me_&&me_.id==a.id;
+  const c=[(!a.hideEmail||own)?esc(a.email):'',(!a.hidePhone||own)?esc(a.phone):''].filter(Boolean).join('<br>')||'<span class=mut>Hidden</span>';
+  return [esc(a.name)+(a.mentor?' <span class=tag>Mentor</span>':''),a.batch,a.dept,esc(a.company)+'<br><span class=mut>'+esc(a.desig)+'</span>',esc(a.city),c]}))};
+const filt=(k,v)=>{S.q[k]=v;$('#dl').innerHTML=dl()};
+
+const V={
+ dash(){const up=db.events.filter(e=>e.date>=today()),ap=db.alumni.filter(a=>a.verified=='approved'),m=S.u.role=='alumni'?me():null;
+  const an=db.ann.filter(x=>!m||!x.batch||x.batch==m.batch).slice(0,4);
+  return `<h2>Welcome, ${esc(S.u.name)}</h2><div class=stats><div><b>${ap.length}</b><span>Verified alumni</span></div><div><b>${db.alumni.length-ap.length}</b><span>Pending approval</span></div><div><b>${up.length}</b><span>Upcoming events</span></div><div><b>${fmt(db.dons.reduce((s,d)=>s+d.amt,0))}</b><span>Donations raised</span></div></div>
+  <div class=box><h3>Upcoming events</h3>${tbl(['Event','Date','Venue'],up.map(e=>[esc(e.title),e.date,esc(e.venue)]))}</div>
+  <div class=box><h3>Announcements</h3>${an.map(x=>`<p><b>${esc(x.title)}</b> <span class=mut>${x.date}</span><br>${esc(x.msg)}</p>`).join('')||'<p class=mut>No announcements.</p>'}</div>
+  <div class=box><h3>Latest job posts</h3>${tbl(['Role','Company','Location','Apply by'],db.jobs.slice(0,4).map(j=>[esc(j.title),esc(j.company),esc(j.loc),j.last]))}</div>
+  <p><button class=s onclick="A.reset()">Reset demo data</button></p>`},
+ profile(){const a=me();return `<h2>My profile</h2><div class=box><p>Profile completeness: <b>${comp(a)}%</b> (${F.filter(k=>a[k]).length} of 10 fields)</p><div class=bar><i style="width:${comp(a)}%"></i></div></div>
+  <form class="box g" onsubmit="return F_(event,A.prof)"><label>Name<input name=name value="${esc(a.name)}" required></label><label>Email<input name=email value="${esc(a.email)}" required></label><label>Phone<input name=phone value="${esc(a.phone)}" required></label>
+  <label>Company<input name=company value="${esc(a.company)}"></label><label>Designation<input name=desig value="${esc(a.desig)}"></label><label>City<input name=city value="${esc(a.city)}"></label>
+  <label class=full>About you<textarea name=bio rows=2>${esc(a.bio)}</textarea></label>
+  <p class=mut full style="grid-column:1/-1;margin:0">Enrollment ${esc(a.enr)} · Batch ${a.batch} · ${a.dept} (set by the college record)</p>
+  <label class=c><input type=checkbox name=hideEmail ${a.hideEmail?'checked':''}> Hide my email in the directory</label><label class=c><input type=checkbox name=hidePhone ${a.hidePhone?'checked':''}> Hide my phone in the directory</label><label class=c><input type=checkbox name=mentor ${a.mentor?'checked':''}> I’m open to mentoring students</label>
+  <div class=full><button class=p>Save profile</button></div></form>`},
+ directory(){const bs=[...new Set(db.alumni.map(a=>a.batch))].sort();
+  return `<h2>Alumni directory</h2><div class="box g"><label>Name, company or city<input oninput="filt('q',this.value)" value="${esc(S.q.q||'')}"></label><label>Batch<select onchange="filt('b',this.value)"><option value="">All</option>${bs.map(b=>`<option ${S.q.b==b?'selected':''}>${b}</option>`).join('')}</select></label><label>Department<select onchange="filt('d',this.value)"><option value="">All</option>${opts(DEPTS,S.q.d)}</select></label></div><div class=box id=dl>${dl()}</div><p class=mut>Only verified alumni are listed. Hidden contact details are never shown to other users.</p>`},
+ events(){const st=['admin','coord'].includes(S.u.role),m=S.u.role=='alumni'?me():null;
+  return `<h2>Events</h2>${st?`<form class="box g" onsubmit="return F_(event,A.evAdd)"><label>Title<input name=title required></label><label>Date<input type=date name=date required></label><label>Venue<input name=venue required></label><label class=full>Description<input name=desc></label><div class=full><button class=p>Create event</button></div></form>`:''}
+  ${db.events.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>{const rg=db.regs.filter(r=>r.eid==e.id),at=rg.filter(r=>r.att).length,mine=m&&rg.some(r=>r.aid==m.id);
+   return `<div class=box><h3>${esc(e.title)}</h3><p>${e.date} · ${esc(e.venue)}<br><span class=mut>${esc(e.desc)}</span></p><p>Registered: <b>${rg.length}</b> · Attended: <b>${at}</b> · Attendance: <b>${pct(at,rg.length)}%</b></p>
+   ${m?(mine?'<span class="tag ok">You’re registered</span>':e.date>=today()?`<button class=p onclick="A.evReg('${e.id}')">Register</button>`:'<span class=mut>Event has passed</span>'):''}
+   ${st?`<details ${S.open==e.id?'open':''}><summary>Mark attendance</summary>${rg.map(r=>`<label class=c><input type=checkbox ${r.att?'checked':''} onchange="A.att('${r.id}')"> ${esc(al(r.aid).name)}</label>`).join('')||'<p class=mut>No registrations yet.</p>'}</details>`:''}</div>`}).join('')}`},
+ jobs(){const al_=S.u.role=='alumni',m=al_?me():null,ms=db.alumni.filter(a=>a.verified=='approved'&&a.mentor);
+  const mine=db.ments.filter(x=>al_?x.aid==m.id:x.sid==S.u.id);
+  return `<h2>Jobs & mentoring</h2>${al_?`<form class="box g" onsubmit="return F_(event,A.jobAdd)"><h3 class=full>Post a job opening</h3><label>Title<input name=title required></label><label>Company<input name=company required></label><label>Location<input name=loc required></label><label>Last date<input type=date name=last required></label><div class=full><button class=p>Post job</button></div></form>`:''}
+  <div class=box><h3>Job board</h3>${tbl(['Role','Company','Location','Apply by','Posted by'],db.jobs.map(j=>[esc(j.title),esc(j.company),esc(j.loc),j.last,esc(al(j.aid).name)]))}</div>
+  ${S.u.role=='student'?`<form class="box g" onsubmit="return F_(event,A.mreq)"><h3 class=full>Request mentorship</h3><label>Mentor<select name=aid>${ms.map(a=>`<option value="${a.id}">${esc(a.name)} – ${esc(a.company)}</option>`).join('')}</select></label><label>Topic<input name=topic required></label><div class=full><button class=p>Send request</button></div></form>`:''}
+  ${al_||S.u.role=='student'?`<div class=box><h3>Mentorship requests</h3>${tbl(['Date','With','Topic','Status',''],mine.map(x=>[x.date,esc(al_?(db.users.find(u=>u.id==x.sid)||{}).name:al(x.aid).name),esc(x.topic),x.status,al_&&x.status=='pending'?`<button class=s onclick="A.mset('${x.id}','accepted')">Accept</button> <button class="s d" onclick="A.mset('${x.id}','declined')">Decline</button>`:'']))}</div>`:''}`},
+ donations(){const adm=S.u.role=='admin',m=S.u.role=='alumni'?me():null,ds=db.dons.filter(d=>adm||d.aid==m.id);
+  return `<h2>Donations</h2>${db.funds.map(f=>{const c=db.dons.filter(d=>d.fund==f.id),t=c.reduce((s,d)=>s+d.amt,0);return `<div class=box><h3>${esc(f.name)}</h3><p>${fmt(t)} of ${fmt(f.target)} · ${new Set(c.map(d=>d.aid)).size} donors · <b>${pct(t,f.target)}%</b></p><div class=bar><i style="width:${Math.min(100,pct(t,f.target))}%"></i></div></div>`}).join('')}
+  <form class="box g" onsubmit="return F_(event,A.don)"><h3 class=full>${adm?'Record a donation':'Make a donation'}</h3>${adm?`<label>Alumnus<select name=aid>${db.alumni.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>`:''}<label>Fund<select name=fund>${db.funds.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label><label>Amount (Rs.)<input type=number name=amt min=1 required></label><div class=full><button class=p>Donate</button></div></form>
+  ${adm?`<form class="box g" onsubmit="return F_(event,A.fund)"><h3 class=full>Add a fund</h3><label>Name<input name=name required></label><label>Target (Rs.)<input type=number name=target min=1 required></label><div class=full><button class=p>Add fund</button></div></form>`:''}
+  <div class=box><h3>${adm?'All donations':'My donations'}</h3>${tbl(['Receipt','Date','Donor','Fund','Amount',''],ds.map(d=>[d.rcpt,d.date,esc(al(d.aid).name),esc(db.funds.find(f=>f.id==d.fund).name),fmt(d.amt),`<button class=s onclick="A.rcpt('${d.id}')">Receipt</button>`]))}</div>`},
+ verify(){const rec=a=>db.records.includes(a.enr)?'<span class=ok>Yes</span>':'<span class=bad>No</span>';
+  return `<h2>Verify alumni</h2><div class=box>${tbl(['Name','Enrollment','Batch / Dept','Matches college records','Status',''],db.alumni.map(a=>[esc(a.name),esc(a.enr),a.batch+' / '+a.dept,rec(a),a.verified,a.verified=='pending'?`<button class=s onclick="A.appr('${a.id}','approved')">Approve</button> <button class="s d" onclick="A.appr('${a.id}','rejected')">Reject</button>`:'']))}</div>`},
+ announce(){const bs=[...new Set(db.alumni.map(a=>a.batch))].sort();
+  return `<h2>Announcements</h2><form class="box g" onsubmit="return F_(event,A.ann)"><label>Title<input name=title required></label><label>Send to<select name=batch><option value="">All batches</option>${bs.map(b=>`<option>${b}</option>`).join('')}</select></label><label class=full>Message<textarea name=msg rows=3 required></textarea></label><div class=full><button class=p>Send announcement</button></div></form><div class=box>${tbl(['Date','Title','Audience','Message'],db.ann.map(x=>[x.date,esc(x.title),x.batch||'All',esc(x.msg)]))}</div>`},
+ reports(){const ap=db.alumni,bs=[...new Set(ap.map(a=>a.batch))].sort(),ev=db.events;
+  return `<h2>Reports</h2><div class=box><h3>Alumni report</h3>${tbl(['Batch','Verified','Pending'],bs.map(b=>[b,ap.filter(a=>a.batch==b&&a.verified=='approved').length,ap.filter(a=>a.batch==b&&a.verified=='pending').length]))}${tbl(['Department','Alumni'],DEPTS.map(d=>[d,ap.filter(a=>a.dept==d).length]))}</div>
+  <div class=box><h3>Event report</h3>${tbl(['Event','Registered','Attended','Attendance'],ev.map(e=>{const r=db.regs.filter(x=>x.eid==e.id),a=r.filter(x=>x.att).length;return [esc(e.title),r.length,a,pct(a,r.length)+'%']}))}</div>
+  <div class=box><h3>Donation report</h3>${tbl(['Fund','Target','Collected','Progress','Donors'],db.funds.map(f=>{const c=db.dons.filter(d=>d.fund==f.id),t=c.reduce((s,d)=>s+d.amt,0);return [esc(f.name),fmt(f.target),fmt(t),pct(t,f.target)+'%',new Set(c.map(d=>d.aid)).size]}))}</div>
+  <div class=box><h3>Mentorship report</h3>${tbl(['Sent','Accepted','Declined','Pending'],[[db.ments.length,...['accepted','declined','pending'].map(s=>db.ments.filter(m=>m.status==s).length)]])}</div>
+  <div class=box><h3>Engagement report</h3>${tbl(['Batch','Avg. profile completeness','Total logins'],bs.map(b=>{const x=ap.filter(a=>a.batch==b);return [b,Math.round(x.reduce((s,a)=>s+comp(a),0)/x.length)+'%',x.reduce((s,a)=>s+a.logins,0)]}))}</div>`},
+ audit(){return `<h2>Audit log</h2><div class=box>${tbl(['Time','User','Action'],db.audit.map(a=>[a.t,esc(a.u),esc(a.m)]))}</div>`}
+};
+
+function authView(){
+ const r=S.reg;
+ return `<div class=auth><h1>Alumni Connect</h1><p class=mut>Alumni Management System – one place for profiles, events, jobs, mentoring and giving.</p>
+ ${r?`<form class="box g" onsubmit="return F_(event,A.reg)"><h3 class=full>Register</h3><label>I am an<select name=role><option value=alumni>Alumnus</option><option value=student>Current student</option></select></label><label>Full name<input name=name required></label><label>Username<input name=u required></label><label>Password<input type=password name=p minlength=6 required></label><label>Email<input name=email required></label>
+ <label>Enrollment no. (alumni)<input name=enr></label><label>Batch year (alumni)<input type=number name=batch min=1980 max=2030></label><label>Department (alumni)<select name=dept>${opts(DEPTS)}</select></label><label>Phone (alumni)<input name=phone></label><label>Company<input name=company></label><label>Designation<input name=desig></label><label>City<input name=city></label>
+ <div class=full><button class=p>Submit registration</button> <button type=button class=ghost onclick="S.reg=0;render()">Back to log in</button></div></form>`
+ :`<form class=box onsubmit="return F_(event,A.login)"><h3>Log in</h3><label>Username<input name=u required autocomplete=username></label><br><label>Password<input type=password name=p required autocomplete=current-password></label><br><button class=p>Log in</button> <button type=button class=ghost onclick="S.reg=1;render()">Register</button></form>
+ <div class=box><h3>Demo accounts</h3><p class=mut>admin / admin123<br>coord / coord123<br>student / stud123<br>priya / alumni123 (also arjun, meera, karan)</p></div>`}</div>`}
+
+function render(){const a=$('#app');
+ if(!S.u){a.innerHTML=authView();return}
+ if(!R[S.u.role].includes(S.v))S.v='dash';
+ a.innerHTML=`<header><span class=brand>Alumni Connect</span><span class=who>${esc(S.u.name)} · ${S.u.role}</span><button class=ghost onclick="A.out()">Log out</button></header><nav>${R[S.u.role].map(n=>`<button class="${S.v==n?'on':''}" onclick="go('${n}')">${L[n]}</button>`).join('')}</nav><main>${V[S.v]()}</main>`}
+
+(async()=>{try{db=JSON.parse(localStorage.getItem(K))}catch(e){}
+ if(!db)await seed();render()})();
+</script></body></html>
